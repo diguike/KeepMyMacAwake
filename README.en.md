@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="https://diguike.github.io/KeepMyMacAwake/">Website (Chinese)</a> ·
   <a href="https://github.com/diguike/KeepMyMacAwake/releases">Download for Mac</a> ·
   <a href="README.md">中文</a> ·
   Native macOS menu bar app · Free and open source
@@ -83,7 +84,7 @@ Use it on a ventilated desk, never inside a bag. The thermal state comes from ma
 
 ## Status
 
-The latest preview is [v0.5.0](https://github.com/diguike/KeepMyMacAwake/releases/tag/v0.5.0), with a warm orange theme, a number-first status card and the menu bar status panel; it is signed with a development certificate and not notarized yet. Ordinary keep-awake, expiry and night dimming are tested on a real Mac; closed-lid mode has worked in the author's own use, while a full multi-model validation matrix is still in progress ([status](docs/status.md), in Chinese). A Windows developer preview (WPF + system tray, plugged in with the lid open only) lives in the same repository without a public release.
+The latest preview is [v0.6.0](https://github.com/diguike/KeepMyMacAwake/releases/tag/v0.6.0), with a redesigned interface and icons, and a fix for the control window filling memory after the display sleeps; it is signed with a development certificate and not notarized yet. Ordinary keep-awake, expiry and night dimming are tested on a real Mac; closed-lid mode has worked in the author's own use, while a full multi-model validation matrix is still in progress ([status](docs/status.md), in Chinese). A Windows developer preview (WPF + system tray, plugged in with the lid open only) lives in the same repository without a public release.
 
 ## How it works
 

@@ -357,3 +357,54 @@ main CI 产物可直接下载：[Windows x64 包](https://github.com/diguike/Kee
 - [PR #12](https://github.com/diguike/KeepMyMacAwake/pull/12) 已合入 main `0199471`，源码树与通过验证的 `5c3628a` 一致；本地 main 已快进。合并后的 [main CI #38833804746](https://github.com/diguike/KeepMyMacAwake/actions/runs/38833804746) 已自动触发，记录此条时仍在进行，不能写成通过。Windows 0.5.0 的 x64 / ARM64 ZIP、EXE 与报告在上述 CI artifacts 中保留 14 天，本轮没有创建公开 Windows Release，没有升级本机 Mac App。
 
 下一步：按 [Windows 交接](windows-handoff.md) 做托盘开合/焦点/键盘/读屏、多屏 DPI/任务栏布局、普通用户交互安装与真实电源验收。合盖、电池和服务门槛未开放；Mac 物理合盖多机型矩阵、Developer ID 与公证按既有计划接续。
+
+## 2026-11-29：控制窗口自适应高度死循环与内存暴涨（已修复，随 0.6.0 发布）
+
+用户报告 App 用一晚上把内存占满。只读排查本机证据：
+
+- `/Library/Logs/DiagnosticReports/KeepMyMacAwake_2026-11-29-025509_MacBook-Pro-3.cpu_resource.diag`：安装版 0.5.0（build 8）02:53:38 起 100% 单核约 90 秒，`Footprint: 342.42 MB -> 1974.39 MB (+1631.97 MB)`。31 个采样全部停在同一栈：SwiftUI `flushObservers` → `HeightReporter` onChange（ControlPanel.swift:20）→ `ControlWindow.fit`（视口高度测量，ControlPanel.swift:49）→ `adjustHeight` → `NSWindow setFrame` → 同步重新布局。整段在一次 RunLoop 观察者回调内，autorelease pool 得不到释放。
+- `pmset -g log`：02:51:39 用户空闲超时，02:51:50 闲置熄屏（不是合盖），之后整夜无睡眠，11:47:35 亮屏。即熄屏约两分钟后进入循环。统一日志未保留 App 记录，退出时间与方式未知。
+- 0.4.0 起控制窗口按“内容高度 − 滚动视口高度”的差值调整窗口；视口高度本身随窗口变化，测量与调整在同一布局过程内同步互相触发。没有屏幕时还会把窗口自身 frame 当作可用区域，每次再缩 20pt。
+
+修复（`macos/app/KeepMyMacAwakeApp.swift`、`ControlPanel.swift`）：
+
+- 只测量不随窗口高度变化的三部分（标题行、滚动页内容、底部启停区），目标高度 = 14 + 三者之和 + 标题栏（`frame − contentLayoutRect`，仅由窗口样式决定）。不再测量视口，调整窗口不会产生新的测量。
+- 测量只记录数值，窗口调整延到下一轮主队列执行并合并；窗口不可见、没有屏幕或可见区域过小（< 380pt）时不调整，重新显示窗口时补一次。用户手动拉伸窗口后不再被弹回，内容变化时再贴合。
+- Windows 使用 WPF `SizeToContent="Height"`，没有这段手写反馈逻辑，本轮未改。
+
+本机检查（Apple Silicon，macOS 27.2.1）：
+
+- 新增 `macos/native-tests/ControlWindowTests.swift` 7 项：纯函数 3 项（保持顶边与屏内、应用后稳定、无可用屏幕/非有限值不调整）；真实窗口 4 项（页面完整显示在标题栏下且切换设置页/改选项后保持、外部改尺寸不引发再次调整、内容变化只调整一次并稳定、一轮 101 次测量不同步调整且只调整一次）。
+- 对照：把 0.5.0 的旧算法套进同一测试骨架，“外部改尺寸”与“批量测量”两项失败（窗口被弹回；101 次测量同步触发 201 次调整）。另一变体多一个读取旧视口值的调用方，测试进程 10 分钟内 RSS 涨到 5.1 GB，`/usr/bin/sample` 栈与用户诊断报告一致，已手动结束。
+- 首版修复截图发现页面底部被截约 28pt（漏算透明标题栏下的安全区），已改用 `contentLayoutRect` 并补充“完整显示”断言后通过。
+- `swift test`：Mac 原生 31 项执行，30 通过、1 项按需截图跳过；核心 42 项通过。`git diff --check` 通过。
+- `CONFIGURATION=release ./scripts/build-macos.sh`（ad-hoc，后台组件关闭）构建通过。启动 dist 版控制窗口：窗口 460×769pt，页面完整、无裁切、无底部空白；窗口打开、空闲 5 分钟每 15 秒采样，`footprint` 稳定 38–39 MB、RSS 约 118 MB、CPU 0–1%。这只覆盖亮屏空闲，不代表过夜或熄屏场景。
+
+未做：没有在真实熄屏/合盖/屏幕重配下复现或验证新版（会关闭用户屏幕，需本人同意）；没有安装到 `/Applications`、没有签名发布、没有提交或推送。0.5.0 安装版仍有此问题；可能的临时规避是用完即关闭控制窗口、只用菜单栏面板（面板不走这段逻辑），未验证。
+
+修复单独提交为 `5505822`（分支 `feat/v0.6-v2-ui`），与 V2 界面一起作为 0.6.0 发布，见下文 0.6.0 一节。熄屏/合盖下的新版 CPU 与内存实测仍未做。
+
+## 2026-11-29：官网静态页与品牌图标定稿
+
+用户看过设计稿后决定：品牌保留咖啡杯（精修版），不用台灯等新隐喻；合盖图标要重画；官网主打“外出合盖”和“夜间合盖”，文案去掉 AI 腔，按钮要能交互，放 GitHub Pages，不再出设计稿直接实现。
+
+- 新增 `site/`（`index.html`、`style.css`、`main.js`、`favicon.svg`）：纯静态单页，无构建、无 CDN/网络字体/统计/cookie，相对路径适配 `https://diguike.github.io/KeepMyMacAwake/`。唯一外部请求是向 GitHub API 取最新 Pre-release 的 DMG/ZIP/SHA256SUMS 链接与版本号，失败保持写死的 v0.5.0 链接（API 未登录每 IP 每小时 60 次，发版时仍应更新默认链接）。
+- 首屏是可操作的 App 演示（场景切换、开始倒计时、+15 分钟上限 24 小时、停止与“上次”结果、菜单栏杯子空/实），标注“界面示意”：它是 V2 改版设计，与 0.5.0 实际界面不同，只在网页里运行。
+- “夜间合盖”对应 App 的“接电合盖”场景，页面写明在 App 里选哪个。合盖物理验证仍只有用户本人日常使用反馈，页面常见问题如实写“没有在多种机型上系统测试”，建议先开盖设 1 分钟试一次。停止条件按 `SafetyEvaluator` 核对（读不到电源/散热即停；网络只在开启断网即停时判断；电量下限默认 20%）。
+- 新增 `.github/workflows/pages.yml`：push 到 main 且改动 `site/**` 或自身时部署，可手动触发；actions 用当前最新主版本（checkout v7、configure-pages v6、upload-pages-artifact v5、deploy-pages v5）。仓库 Pages 尚未开启。
+- 图标定稿 SVG（精修杯菜单栏三态、App 图标、AppMark、favicon、托盘、合盖、太阳、两张场景插图）在会话 scratchpad，尚未进入仓库；`generate-icon.swift`、App 内图标与 Windows ICO 未改。
+
+检查：Fable 子代理用离屏 WKWebView 在 320–1440 宽度检查无横向溢出，脚本驱动验证场景切换、倒计时、+15 上限、停止、到点结束、iPhone UA 下的复制链接与 GitHub API 取版本；主会话复看桌面/手机亮暗截图，`node --check site/main.js` 与 HTML 闭合检查通过。未在 Chrome/Safari/Firefox 或真手机上看过悬停、焦点环、导航模糊、折叠动画和减弱动效。
+
+用户随后决定：直接把 V2 界面和新图标做进 App，与内存修复一起发 0.6.0，再和官网一起上线；页面默认下载链接改为 v0.6.0，首屏说明改为“这是 App 界面的网页演示”。见下一节。
+
+## 2026-11-29：0.6.0 V2 界面、自绘图标与官网上线（进行中）
+
+用户要求直接实现新界面和新图标，与官网一起上线。分支 `feat/v0.6-v2-ui`。设计取舍见 decisions.md 同日一节。
+
+- 实现由 Fable 5.2 子代理完成，主会话复核：`Theme.swift`（V2 浅/深色令牌、卡片/状态区/凹槽/按钮/开关/分段/刻度/徽标）、新增 `Icons.swift`（SVG 路径解析与全部自绘图标、18pt 菜单栏模板图）、`ControlPanel.swift`（待机/运行/被阻止/恢复/设置）、`MenuBarPanel.swift`、`generate-icon.swift`（精修杯）；版本 0.6.0 / build 9，随包安装说明同步。`AppModel`、core、helper、shared、Windows 未改。
+- 主会话复核时用临时测试显示真实控制窗口并以 `screencapture -l` 截图（浅/深色控制页、设置页）：发现透明标题栏在浅色下为白色、与灰白页面不一致，已把窗口底色设为页面色；离屏截图中胶囊徽标两侧的竖线在真实窗口中不存在，是 `layer.render` 的绘制差异，徽标仍改为 `Capsule`。截图测试改为按 ControlWindow 的测量方式取控制页高度。README 展示图用新截图与改为中性色的 `compose-overview.swift` 重新合成（菜单栏杯子改画自绘图标），`docs/images/icon.png` 由新图标生成；Windows `app.ico` 未更新。
+- **0.5.0 签名证书已被吊销。** 用户外出前想用安装版开始“外出合盖”，安装版无法启动（`Launchd job spawn failed`，POSIX 163）；`spctl` 报 `CSSMERR_TP_CERT_REVOKED`。公开的 v0.5.0 下载包同一证书签名，同样无法打开。钥匙串中现有一张 2026-11-27 新建的同名 Apple Development 证书（至 2027-11-27）；从 `5505822` 用它签名的构建通过严格签名校验，`spctl` 只是“未公证”拒绝，designated requirement 与 0.5.0 逐字相同（已装 helper 的客户端校验条件不变）。该构建没有安装，用户当时决定先不处理。
+- 当时用户打开的“未签名”App 是仓库 `dist/` 里的 ad-hoc 开发构建（聚焦搜索可能优先打开它），已退出；之后改从“应用程序”打开才是安装版。
+- 本机检查：`swift test` Mac 32 项执行（2 项按需截图跳过）、核心 42 项，全部通过；`AWAKE_SCREENSHOTS` 渲染 29 张（控制页待机/运行/被阻止/合盖待机/合盖运行/恢复浅深色、已调整、设置浅深色、菜单栏面板与菜单栏图标三态）逐张查看；`CONFIGURATION=release ./scripts/build-macos.sh`（ad-hoc，arm64）构建通过；图标 16–1024 查看；`git diff --check` 通过。
+- 未验证：真实菜单栏项、悬停/按下态、ⓘ 弹出框、面板“⋯”菜单、读屏；签名版后台组件状态（测试宿主未签名）；新版在熄屏/合盖下的 CPU 与内存；通用双架构包待发布构建。
