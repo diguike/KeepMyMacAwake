@@ -25,8 +25,12 @@ private struct HeightReporter: View {
 struct ControlPanel: View {
     @ObservedObject var model: AppModel
     @ObservedObject var router: PanelRouter = .shared
+    /// The window that hugs this page; nil when the page is rendered on its own.
+    weak var sizing: ControlWindow?
 
     var body: some View {
+        // The window hugs the page instead of leaving an empty area below it. Only parts whose height does not
+        // follow the window's are measured, so a resize cannot trigger another one.
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 AppMark(size: 26)
@@ -36,20 +40,23 @@ struct ControlPanel: View {
                            selection: $router.tab, compact: true)
             }
             .padding(.horizontal, 22).padding(.top, 16).padding(.bottom, 6)
+            .background(HeightReporter { sizing?.fit(header: $0) })
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if router.tab == .settings { SettingsView(model: model) } else { controls }
                 }
                 // Top inset leaves room for the status card's shadow inside the scroll clip.
                 .padding(.horizontal, 22).padding(.top, 10).padding(.bottom, 20)
-                .background(HeightReporter { ControlWindow.shared.fit(content: $0) })
+                .background(HeightReporter { sizing?.fit(content: $0) })
             }
             .scrollIndicators(.hidden)
-            // The window hugs the page instead of leaving an empty area below it.
-            .background(HeightReporter { ControlWindow.shared.fit(viewport: $0) })
             if router.tab == .control {
-                Divider()
-                PrimaryActions(model: model).padding(.horizontal, 22).padding(.vertical, 14)
+                VStack(spacing: 0) {
+                    Divider()
+                    PrimaryActions(model: model).padding(.horizontal, 22).padding(.vertical, 14)
+                }
+                .background(HeightReporter { sizing?.fit(footer: $0) })
+                .onDisappear { sizing?.fit(footer: 0) }
             }
         }
         .frame(width: 460).frame(minHeight: 300, idealHeight: 760, maxHeight: .infinity)
