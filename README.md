@@ -17,6 +17,7 @@
 </p>
 
 <p align="center">
+  <a href="https://diguike.github.io/KeepMyMacAwake/">官网</a> ·
   <a href="https://github.com/diguike/KeepMyMacAwake/releases">下载 Mac 版</a> ·
   <a href="README.en.md">English</a> ·
   原生 macOS 菜单栏 App · 免费开源
@@ -97,7 +98,7 @@ KeepMyMacAwake 把“别让 Mac 睡着”做成一个按钮：到点自动结束
 
 ## 当前状态
 
-- Mac 最新体验版 [v0.5.0](https://github.com/diguike/KeepMyMacAwake/releases/tag/v0.5.0)：暖阳配色、数字为主的状态区、菜单栏信息面板。使用开发证书签名，尚未公证。
+- Mac 最新体验版 [v0.6.0](https://github.com/diguike/KeepMyMacAwake/releases/tag/v0.6.0)：新界面和重画的图标，修复了熄屏后控制窗口占满内存的问题。使用开发证书签名，尚未公证。
 - 普通保持唤醒、到期恢复和夜间调暗都已在本机实测。作者在自用 MacBook 上反馈合盖可用；不同机型的完整合盖验收矩阵仍在进行，详见 [实际进度](docs/status.md)。
 - Windows 版是同仓库的开发预览（WPF + 系统托盘，仅接电开盖），暂无公开 Release，见 [Windows 说明](windows/README.md)。
 

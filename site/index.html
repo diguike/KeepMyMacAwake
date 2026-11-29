@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KeepMyMacAwake：合上 MacBook，任务接着跑</title>
+<meta name="description" content="Mac 菜单栏小工具。AI 编程、构建、下载还在跑的时候，合上盖子带走，或者插着电放一晚，Mac 不会睡眠，到点恢复正常睡眠。免费开源。">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:title" content="KeepMyMacAwake：合上 MacBook，任务接着跑">
+<meta property="og:description" content="Mac 菜单栏小工具。合上盖子带走，或者插着电放一晚，任务接着跑，到点恢复正常睡眠。">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.classList.add('js')</script>
+<script src="main.js" defer></script>
+</head>
+<body>
+
+<!-- 图标 sprite：换图标只改这里对应的 <symbol>。每个 symbol 自带网格和描边，互不依赖。 -->
+<svg class="sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <!-- 品牌（来自 icons-final：appmark.svg、brand-app-icon.svg）。渐变放在 defs，id 不要和别处重复。 -->
+  <defs><linearGradient id="kma-mark-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF8A4C"/><stop offset="1" stop-color="#F2541B"/></linearGradient><linearGradient id="kma-icon-bg" x1=".37" y1="1" x2=".63" y2="0"><stop offset="0" stop-color="#EE4F16"/><stop offset="1" stop-color="#FF8C4E"/></linearGradient></defs>
+  <symbol id="i-appmark" viewBox="0 0 38 38"><rect width="38" height="38" rx="10.26" fill="url(#kma-mark-bg)"/><g transform="translate(6.65 8.2) scale(1.3)" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path fill="#fff" d="M4.75 6.75h6.5v4.5a3 3 0 0 1-3 3h-.5a3 3 0 0 1-3-3z"/><path d="M11.25 8.75h1.25a1.75 1.75 0 0 1 0 3.5h-1.25"/><path stroke-width="1.25" d="M6.5 2.5c-.8.7.8 1.3 0 2M9.5 1.25c-1 1 .9 2.1 0 3.25"/></g></symbol>
+  <symbol id="i-app-icon" viewBox="0 0 1024 1024"><rect x="56" y="56" width="912" height="912" rx="210" fill="url(#kma-icon-bg)"/><rect x="57.5" y="57.5" width="909" height="909" rx="208.5" fill="none" stroke="#fff" opacity=".18" stroke-width="3"/><g transform="translate(512 512) scale(1.12) translate(-556 -482)"><path fill="#fff" stroke="#fff" stroke-width="20" stroke-linejoin="round" d="M318 430H694L676 606A104 104 0 0 1 573 700H439A104 104 0 0 1 336 606Z"/><path fill="none" stroke="#fff" stroke-width="44" stroke-linecap="round" stroke-linejoin="round" d="M690 484h34a76 76 0 0 1 0 152h-48"/><path fill="none" stroke="#fff" opacity=".92" stroke-width="34" stroke-linecap="round" d="M452 372c-34-30 30-58 0-92M572 372c-40-38 38-78 0-124"/></g></symbol>
+  <!-- 菜单栏杯子，18 网格（menubar-off.svg、menubar-on.svg） -->
+  <symbol id="i-menubar-off" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.75 6.75h6.5v4.5a3 3 0 0 1-3 3h-.5a3 3 0 0 1-3-3z"/><path d="M11.25 8.75h1.25a1.75 1.75 0 0 1 0 3.5h-1.25"/></g></symbol>
+  <symbol id="i-menubar-on" viewBox="0 0 18 18"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" d="M4.75 6.75h6.5v4.5a3 3 0 0 1-3 3h-.5a3 3 0 0 1-3-3z"/><path d="M11.25 8.75h1.25a1.75 1.75 0 0 1 0 3.5h-1.25"/><path stroke-width="1.25" d="M6.5 2.5c-.8.7.8 1.3 0 2M9.5 1.25c-1 1 .9 2.1 0 3.25"/></g></symbol>
+  <!-- 场景与合盖，16 网格（sun.svg、lid-closed*.svg）；i-moon 沿用 icons_v3.py 的月亮，i-lid-open 沿用 V2 的开盖图形 -->
+  <symbol id="i-sun" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7.5" r="3"/><path d="M7.5 1v1.5M7.5 12.5V14M1 7.5h1.5M12.5 7.5H14M2.9 2.9l1.05 1.05M11.05 11.05l1.05 1.05M2.9 12.1l1.05-1.05M11.05 3.95l1.05-1.05"/></g></symbol>
+  <symbol id="i-lid-closed" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path opacity=".4" d="M3.5 9.5v-5a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v5"/><rect x="1.5" y="9.5" width="13" height="4" rx="1.5"/><path d="M4.5 11.5h10"/></g></symbol>
+  <symbol id="i-lid-travel" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3.5" width="6" height="4" rx="1"/><path d="M12 5v1"/><path d="M6.5 5.5h1.5"/><rect x="1.5" y="9.5" width="13" height="4" rx="1.5"/><path d="M4.5 11.5h10"/></g></symbol>
+  <symbol id="i-lid-night" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path transform="translate(3.6 1.4) scale(.6)" stroke-width="1.67" d="M13 9.7A5.5 5.5 0 1 1 6.3 3a5.05 5.05 0 0 0 6.7 6.7z"/><rect x="1.5" y="9.5" width="13" height="4" rx="1.5"/><path d="M4.5 11.5h10"/></g></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M13 9.7A5.5 5.5 0 1 1 6.3 3a5.05 5.05 0 0 0 6.7 6.7z"/></g></symbol>
+  <symbol id="i-lid-open" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 5.5h11A1.5 1.5 0 0 1 19 7v8.25H5V7a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M2.75 18.75h18.5"/></g></symbol>
+  <!-- 两种用法的插图，64 网格（scene-travel.svg、scene-night.svg），橙色点缀写死为 #FF6A2B -->
+  <symbol id="i-scene-travel" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path opacity=".5" stroke-dasharray="4 4" d="M17 38V15a3 3 0 0 1 3-3h30a3 3 0 0 1 3 3v23"/><rect x="22" y="19" width="15" height="10" rx="2.5"/><path d="M40 22.5v3"/><rect x="25" y="22" width="6" height="4" rx="1" fill="#FF6A2B" stroke="none"/><path stroke-width="1.75" d="M43.2 20.8a6.5 6.5 0 0 1 9.2 0M45.4 23.4a3.4 3.4 0 0 1 4.8 0"/><circle cx="47.8" cy="26.4" r="1.1" fill="currentColor" stroke="none"/><rect x="12" y="38" width="46" height="11" rx="5.5"/><path d="M20 43.5h38"/><circle cx="51.5" cy="46.2" r="1.5" fill="#FF6A2B" stroke="none"/><path opacity=".5" d="M3 41h5M1.5 45.5h6.5M4.5 50h3.5"/><path opacity=".25" d="M18 54.5h36"/></g></symbol>
+  <symbol id="i-scene-night" viewBox="0 0 64 64"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path opacity=".5" stroke-dasharray="4 4" d="M17 38V15a3 3 0 0 1 3-3h30a3 3 0 0 1 3 3v23"/><path fill="#FF6A2B" stroke="none" transform="translate(24.6 13.4) scale(1.35)" d="M13 9.7A5.5 5.5 0 1 1 6.3 3a5.05 5.05 0 0 0 6.7 6.7z"/><path fill="currentColor" stroke="none" d="M45 15.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z"/><circle cx="24" cy="18" r="1" fill="currentColor" stroke="none"/><rect x="12" y="38" width="46" height="11" rx="5.5"/><path d="M20 43.5h38"/><circle cx="51.5" cy="46.2" r="1.5" fill="#FF6A2B" stroke="none"/><path d="M12 45H10a3 3 0 0 0-3 3v4.5"/><rect x="4" y="52.5" width="6" height="4.5" rx="1.5"/><path d="M5.6 57v2.5M8.4 57v2.5"/><path opacity=".25" d="M18 54.5h36"/></g></symbol>
+
+  <!-- 界面图标，16 网格 1 描边（来自 icons_v3.py 的 UI 套图） -->
+  <symbol id="i-bolt" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.5 4.5 8.5h3l-1 6 5-7h-3z"/></g></symbol>
+  <symbol id="i-plug" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 1.5v3M9.5 1.5v3"/><path d="M3.5 4.5h8v3a4 4 0 0 1-8 0z"/><path d="M7.5 11.5v3"/></g></symbol>
+  <symbol id="i-battery" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="4.5" width="11" height="6" rx="1.5"/><path d="M14.5 6.5v2"/><rect fill="currentColor" stroke="none" x="3" y="6" width="5" height="3" rx=".5"/></g></symbol>
+  <symbol id="i-wifi" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M1.64 7.14a9 9 0 0 1 12.72 0"/><path d="M3.76 9.26a6 6 0 0 1 8.48 0"/><path d="M5.88 11.38a3 3 0 0 1 4.24 0"/><circle fill="currentColor" stroke="none" cx="8" cy="13" r="1"/></g></symbol>
+  <symbol id="i-thermo" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 10V3a1.5 1.5 0 0 1 3 0v7a2.5 2.5 0 1 1-3 0z"/><circle fill="currentColor" stroke="none" cx="8" cy="12" r="1"/></g></symbol>
+  <symbol id="i-screen" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="8" rx="1.5"/><rect fill="currentColor" stroke="none" x="7" y="10.5" width="2" height="2.5"/><path d="M5.5 13.5h5"/></g></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h7M4.5 13.5h7"/><path d="M5.5 2.5V5l5 6v2.5M10.5 2.5V5l-5 6v2.5"/></g></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path fill="currentColor" d="M5 3.3v9.4a.8.8 0 0 0 1.23.68l7.3-4.7a.8.8 0 0 0 0-1.36l-7.3-4.7A.8.8 0 0 0 5 3.3z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><rect fill="currentColor" x="4" y="4" width="8" height="8" rx="2"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3.5l-3 3 3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H6.5"/></g></symbol>
+  <symbol id="i-history" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.5a6 6 0 1 0 1.76-4.24L2.5 6"/><path d="M2.5 3.5V6H5"/><path d="M8.5 5.5v3l2 1.5"/></g></symbol>
+  <symbol id="i-helper" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5l5.5 3.25v6.5L8 14.5l-5.5-3.25v-6.5z"/><circle cx="8" cy="8" r="2.5"/></g></symbol>
+  <symbol id="i-warning" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 2l6 11.5h-12z"/><path d="M7.5 6.5v3.5"/><circle fill="currentColor" stroke="none" cx="7.5" cy="11.6" r=".7"/></g></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="7.5" r="6"/><path d="M7.5 7v3.5"/><circle fill="currentColor" stroke="none" cx="7.5" cy="4.6" r=".7"/></g></symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.5" width="9" height="6" rx="1.5"/><path d="M5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5"/></g></symbol>
+  <!-- 官网自用（16 网格，同一画法） -->
+  <symbol id="i-download" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M5 7l3 3 3-3"/><path d="M2.5 11v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V11"/></g></symbol>
+  <symbol id="i-external" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 10.5l5-5"/><path d="M6.5 5.5h4v4"/></g></symbol>
+  <symbol id="i-chevron" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></g></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5v-2a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></g></symbol>
+  <symbol id="i-folder" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 4.5a1 1 0 0 1 1-1h3L7 5h6.5a1 1 0 0 1 1 1v6.5a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/></g></symbol>
+  <symbol id="i-disk" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M1.5 9.5h13"/><circle fill="currentColor" stroke="none" cx="11.5" cy="11" r=".7"/></g></symbol>
+  <symbol id="i-chip" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="7" height="7" rx="1.5"/><path d="M6.5 2v2.5M9.5 2v2.5M6.5 11.5V14M9.5 11.5V14M2 6.5h2.5M2 9.5h2.5M11.5 6.5H14M11.5 9.5H14"/></g></symbol>
+</svg>
+
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="nav" id="top">
+  <div class="wrap nav__in">
+    <a class="brand" href="#top" aria-label="KeepMyMacAwake，回到页面顶部">
+      <svg class="mark" aria-hidden="true"><use href="#i-appmark"/></svg>
+      <span class="brand__name">KeepMyMacAwake</span>
+    </a>
+    <nav class="nav__links" aria-label="页面导航">
+      <a href="#use">用法</a>
+      <a href="#stop">停止条件</a>
+      <a href="#install">下载安装</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <a class="nav__gh" href="https://github.com/diguike/KeepMyMacAwake">GitHub<svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+    <a class="btn btn--primary btn--sm" data-dl="dmg" href="https://github.com/diguike/KeepMyMacAwake/releases/download/v0.6.0/KeepMyMacAwake-0.6.0-macOS-universal.dmg"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>下载</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero wrap" aria-labelledby="h-hero">
+  <div class="hero__text">
+    <p class="pill"><span class="pill__dot" aria-hidden="true"></span>Mac 菜单栏小工具 · 免费开源</p>
+    <h1 id="h-hero">合上 MacBook，<span class="nowrap">任务接着跑</span></h1>
+    <p class="lead">Claude Code、构建、下载还在跑的时候，合上盖子带走，或者插着电放一晚，Mac 不会睡眠。到了设定的时间，恢复正常睡眠。</p>
+    <div class="cta">
+      <a class="btn btn--primary btn--lg" data-dl="dmg" href="https://github.com/diguike/KeepMyMacAwake/releases/download/v0.6.0/KeepMyMacAwake-0.6.0-macOS-universal.dmg"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>下载 Mac 版<span class="btn__sep" aria-hidden="true"></span><span class="btn__ver" data-version="v">v0.6.0</span></a>
+      <a class="btn btn--second btn--lg" href="#use">看两种用法</a>
+    </div>
+    <p class="meta">体验版（Pre-release）· macOS 14 及以上 · Apple Silicon 和 Intel 通用</p>
+    <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-warning"/></svg><span>还没做 Apple 公证，第一次打开要手动放行。<a href="#install">看安装步骤</a></span></p>
+    <div class="mobile-hint" data-mobile-hint hidden>
+      <p>手机和平板装不了。请在 Mac 上打开本页下载。</p>
+      <button type="button" class="btn btn--second btn--sm" data-copy-link><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span data-copy-label>复制链接</span></button>
+    </div>
+    <p class="winline">Windows 版是<a href="https://github.com/diguike/KeepMyMacAwake/blob/main/windows/README.md">开发预览</a>，暂无安装包，仅接电、开盖。</p>
+  </div>
+
+  <div class="hero__demo">
+    <div class="stage" id="demo">
+      <div class="mbar" aria-hidden="true">
+        <span class="mbar__label">菜单栏示意</span>
+        <span class="mbar__ph"></span><span class="mbar__ph"></span>
+        <span class="mbar__item" id="mb-item"><svg width="18" height="18"><use id="mb-cup" href="#i-menubar-off"/></svg><span id="mb-time"></span></span>
+      </div>
+
+      <div class="win" role="group" aria-label="KeepMyMacAwake 控制窗口演示">
+        <div class="win__bar">
+          <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="win__title">KeepMyMacAwake</span>
+        </div>
+
+        <div class="status">
+          <div class="status__top">
+            <span class="dot" id="st-dot" aria-hidden="true"></span>
+            <span class="status__label" id="st-label">未开启</span>
+            <span class="status__last" id="st-last" hidden><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg><span id="st-last-text"></span></span>
+            <span class="grow"></span>
+            <span class="badge badge--dark" id="st-badge"><svg class="ic" aria-hidden="true"><use id="st-badge-ic" href="#i-lid-closed"/></svg><span id="st-badge-text">可合盖</span></span>
+          </div>
+          <div class="status__mid">
+            <div class="count" id="st-count"><span class="num">2</span><span class="unit">小时</span></div>
+            <div class="status__end"><div class="status__end-k" id="st-end-k">结束</div><div class="status__end-v" id="st-end-v">2 小时后</div></div>
+          </div>
+          <div class="ticks" aria-hidden="true"><div class="ticks__fill" id="st-ticks"></div></div>
+        </div>
+
+        <div class="win__body">
+          <div class="view" id="view-idle">
+            <div class="scenes" role="radiogroup" aria-label="场景">
+              <button type="button" class="scene" role="radio" aria-checked="true" data-scene="travel"><svg class="ic" aria-hidden="true"><use href="#i-lid-travel"/></svg><span>外出合盖</span><i class="scene__dot" hidden></i></button>
+              <button type="button" class="scene" role="radio" aria-checked="false" tabindex="-1" data-scene="plugged"><svg class="ic" aria-hidden="true"><use href="#i-lid-night"/></svg><span>接电合盖</span><i class="scene__dot" hidden></i></button>
+              <button type="button" class="scene" role="radio" aria-checked="false" tabindex="-1" data-scene="daily"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg><span>日常</span><i class="scene__dot" hidden></i></button>
+              <button type="button" class="scene" role="radio" aria-checked="false" tabindex="-1" data-scene="night"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg><span>夜间</span><i class="scene__dot" hidden></i></button>
+            </div>
+
+            <div class="acard">
+              <div class="arow arow--tall">
+                <div class="arow__head"><svg class="ic" aria-hidden="true"><use href="#i-hourglass"/></svg><span>时长</span></div>
+                <div class="seg seg--5" role="radiogroup" aria-label="时长" id="seg-dur">
+                  <button type="button" role="radio" aria-checked="false" tabindex="-1" data-min="30">30 分钟</button>
+                  <button type="button" role="radio" aria-checked="false" tabindex="-1" data-min="60">1 小时</button>
+                  <button type="button" role="radio" aria-checked="true" data-min="120">2 小时</button>
+                  <button type="button" role="radio" aria-checked="false" tabindex="-1" data-min="480">8 小时</button>
+                  <button type="button" role="radio" aria-checked="false" tabindex="-1" data-min="-1">不限时</button>
+                </div>
+              </div>
+              <div class="arow">
+                <svg class="ic" aria-hidden="true"><use href="#i-screen"/></svg><span>屏幕</span><span class="grow"></span>
+                <div class="seg seg--3" role="radiogroup" aria-label="屏幕" id="seg-screen">
+                  <button type="button" role="radio" aria-checked="true" data-screen="auto">自动关闭</button>
+                  <button type="button" role="radio" aria-checked="false" tabindex="-1" data-screen="on">常亮</button>
+                  <button type="button" role="radio" aria-checked="false" tabindex="-1" data-screen="dim">调暗</button>
+                </div>
+              </div>
+              <div class="arow">
+                <svg class="ic" aria-hidden="true"><use href="#i-lid-closed"/></svg><span>合盖运行</span><span class="grow"></span>
+                <button type="button" class="switch" role="switch" aria-checked="true" aria-label="合盖运行" data-opt="lid"><i></i></button>
+              </div>
+            </div>
+
+            <div class="acard">
+              <div class="arow">
+                <svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg><span>仅接电</span><span class="grow"></span>
+                <span class="arow__val" id="opt-ac-val">可用电池，20% 停</span>
+                <button type="button" class="switch" role="switch" aria-checked="false" aria-label="仅接电" data-opt="ac"><i></i></button>
+              </div>
+              <div class="arow">
+                <svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span>断网即停</span><span class="grow"></span>
+                <button type="button" class="switch" role="switch" aria-checked="true" aria-label="断网即停" data-opt="net"><i></i></button>
+              </div>
+              <div class="arow">
+                <svg class="ic" aria-hidden="true"><use href="#i-thermo"/></svg><span>散热保护</span><span class="grow"></span>
+                <span class="arow__val">始终开启</span>
+                <span class="arow__lock" aria-hidden="true"><svg class="ic"><use href="#i-lock"/></svg></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="view" id="view-run" hidden>
+            <div class="acard facts3">
+              <div><span class="k">开始</span><span class="v" id="run-start">--:--</span></div>
+              <div><span class="k">已运行</span><span class="v" id="run-elapsed">0 秒</span></div>
+              <div><span class="k">时长</span><span class="v" id="run-total">2 小时</span></div>
+            </div>
+            <div class="acard">
+              <div class="arow arow--ro"><svg class="ic" aria-hidden="true"><use href="#i-screen"/></svg><span class="k">屏幕</span><span class="grow"></span><span id="run-screen">自动关闭</span></div>
+              <div class="arow arow--ro"><svg class="ic" aria-hidden="true"><use href="#i-lid-closed"/></svg><span class="k">合盖运行</span><span class="grow"></span><span id="run-lid">开</span></div>
+            </div>
+            <div class="acard">
+              <div class="arow arow--head"><span>停止条件</span></div>
+              <div id="run-conds"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="win__foot">
+          <button type="button" class="btn btn--primary btn--app" id="btn-start"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg>开始</button>
+          <button type="button" class="btn btn--dark btn--app" id="btn-stop" hidden><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg>停止</button>
+          <button type="button" class="btn btn--second btn--app btn--plus" id="btn-plus" hidden>+15 分钟</button>
+        </div>
+      </div>
+    </div>
+    <p class="demo-note">这是 App 界面的网页演示，可以点着试。它只在这个网页里运行，不会改你电脑的任何设置。<button type="button" class="linkbtn" id="btn-ff" hidden>快进到最后 5 秒</button></p>
+    <p class="sr-only" role="status" aria-live="polite" id="demo-live"></p>
+  </div>
+</section>
+
+<section class="sec wrap" id="use" aria-labelledby="h-use">
+  <div class="sec__head">
+    <h2 id="h-use">合盖的两种用法</h2>
+    <p>两种都要先做一次准备，步骤在这一节最后。</p>
+  </div>
+
+  <div class="uses">
+    <article class="use">
+      <div class="use__head">
+        <svg class="use__art" aria-hidden="true"><use href="#i-scene-travel"/></svg>
+        <div class="use__title">
+          <h3>外出合盖</h3>
+          <p>合上盖子带着走</p>
+        </div>
+        <span class="badge badge--dark"><svg class="ic" aria-hidden="true"><use href="#i-lid-closed"/></svg>可合盖</span>
+      </div>
+      <p class="use__body">去开会、换个地方办公，任务还没跑完。在 App 里选“外出合盖”，点开始，合上盖子带走。</p>
+      <ul class="facts">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-hourglass"/></svg><span><b>默认 2 小时。</b>时长可以改，最长 24 小时。</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-battery"/></svg><span><b>可以用电池。</b>电量降到 20% 就停，这个下限能调。</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span><b>断网就停。</b>网络恢复以后不会自己重新开始。</span></li>
+      </ul>
+      <p class="caution"><svg class="ic" aria-hidden="true"><use href="#i-warning"/></svg><span>别塞进密闭的包里闷着。合盖运行时机器照样发热，要留通风。</span></p>
+      <button type="button" class="btn btn--second btn--sm use__try" data-demo-scene="travel">在上面的演示里试这个场景</button>
+    </article>
+
+    <article class="use">
+      <div class="use__head">
+        <svg class="use__art" aria-hidden="true"><use href="#i-scene-night"/></svg>
+        <div class="use__title">
+          <h3>夜间合盖</h3>
+          <p>插着电放一晚</p>
+        </div>
+        <span class="badge badge--dark"><svg class="ic" aria-hidden="true"><use href="#i-lid-closed"/></svg>可合盖</span>
+      </div>
+      <p class="use__body">睡前任务还在跑。插上电源，在 App 里选“接电合盖”，点开始，合上盖子去睡。App 里没有“夜间合盖”这个名字，就是“接电合盖”。</p>
+      <ul class="facts">
+        <li><svg class="ic" aria-hidden="true"><use href="#i-hourglass"/></svg><span><b>默认不限时。</b>也可以选 8 小时或自定义，界面上会显示几点结束。</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-plug"/></svg><span><b>只在接电时运行。</b>拔掉电源就停。</span></li>
+        <li><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span><b>到点恢复正常睡眠。</b>选了不限时，要手动点停止。</span></li>
+      </ul>
+      <p class="caution"><svg class="ic" aria-hidden="true"><use href="#i-warning"/></svg><span>放在桌面这类通风的地方，别压在被子或枕头上。</span></p>
+      <button type="button" class="btn btn--second btn--sm use__try" data-demo-scene="plugged">在上面的演示里试这个场景</button>
+    </article>
+  </div>
+
+  <div class="after-uses">
+    <div class="prep">
+      <h3><svg class="ic" aria-hidden="true"><use href="#i-helper"/></svg>合盖前要做一次准备</h3>
+      <ol class="prep__steps">
+        <li>在合盖场景里点“安装后台组件”。</li>
+        <li>打开“系统设置 → 通用 → 登录项与扩展”，允许 KeepMyMacAwake 在后台运行，本人用触控 ID 或密码确认。</li>
+        <li>回到 App，看到后台组件显示“已连接”，再点开始。</li>
+      </ol>
+      <p class="prep__tip">第一次先开着盖子设 1 分钟试一次，到点能正常结束，再合盖。</p>
+    </div>
+    <div class="openlid">
+      <h3><svg class="ic" aria-hidden="true"><use href="#i-lid-open"/></svg>不合盖也能用</h3>
+      <p>“日常”默认 1 小时，“夜间”默认 8 小时，并且把屏幕调暗。这两个场景开着盖子用，可以锁屏，不用装后台组件，默认只在接电时运行。</p>
+      <div class="openlid__btns">
+        <button type="button" class="btn btn--second btn--sm" data-demo-scene="daily">演示“日常”</button>
+        <button type="button" class="btn btn--second btn--sm" data-demo-scene="night">演示“夜间”</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec wrap" id="stop" aria-labelledby="h-stop">
+  <div class="sec__head">
+    <h2 id="h-stop">什么情况下会自动停</h2>
+    <p>停下来以后，Mac 恢复正常睡眠。App 里会记下这次是几点、因为什么停的。</p>
+  </div>
+  <div class="guards">
+    <article class="guard">
+      <h3><span class="tile" aria-hidden="true"><svg><use href="#i-hourglass"/></svg></span>时间到</h3>
+      <p>到了设定的时长就停。选了不限时，要手动点停止。</p>
+    </article>
+    <article class="guard">
+      <h3><span class="tile" aria-hidden="true"><svg><use href="#i-battery"/></svg></span>电源和电量</h3>
+      <p>开着“仅接电”，拔掉电源就停。用电池的场景，电量降到 20% 就停，下限可以改。</p>
+    </article>
+    <article class="guard">
+      <h3><span class="tile" aria-hidden="true"><svg><use href="#i-wifi"/></svg></span>断网</h3>
+      <p>只有开了“断网即停”才看网络。断了就停，恢复以后不会自己重新开始。</p>
+    </article>
+    <article class="guard">
+      <h3><span class="tile" aria-hidden="true"><svg><use href="#i-thermo"/></svg></span>散热</h3>
+      <p>散热状态较高超过 30 秒，或者到了严重，就停。这一条始终开着，关不掉。</p>
+    </article>
+    <article class="guard">
+      <h3><span class="tile" aria-hidden="true"><svg><use href="#i-warning"/></svg></span>读不到状态</h3>
+      <p>读不到电源或散热状态，也停。界面上对应的那一项显示“未知”。</p>
+    </article>
+    <article class="guard">
+      <h3><span class="tile" aria-hidden="true"><svg><use href="#i-undo"/></svg></span>App 出问题</h3>
+      <p>合盖期间 App 退出、崩溃，或者 20 秒没有响应，后台组件自动把睡眠设置改回去。</p>
+    </article>
+  </div>
+  <p class="fine"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>“已连接”只说明系统有可用网络，不代表能连上你要用的服务。散热状态是 macOS 给的等级，不是温度。App 只按时间和上面这些条件停，跟任务有没有跑完无关。</span></p>
+</section>
+
+<section class="sec wrap" id="install" aria-labelledby="h-install">
+  <div class="sec__head">
+    <h2 id="h-install">下载和安装</h2>
+    <p>现在是体验版，用开发证书签名，还没做 Apple 公证。第一次打开可能被 macOS 拦住，按第 3 步放行。</p>
+  </div>
+  <div class="install">
+    <div class="dl">
+      <div class="dl__top"><span>Mac 版 · 体验版</span><span class="badge badge--plain">Pre-release</span></div>
+      <div class="dl__ver"><span class="num" data-version="plain">0.6.0</span></div>
+      <dl class="dl__specs">
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-lid-open"/></svg>系统</dt><dd>macOS 14 及以上</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg>芯片</dt><dd>Apple Silicon / Intel</dd></div>
+        <div><dt><svg class="ic" aria-hidden="true"><use href="#i-warning"/></svg>签名</dt><dd>开发证书，未公证</dd></div>
+      </dl>
+      <a class="btn btn--primary btn--block" data-dl="dmg" href="https://github.com/diguike/KeepMyMacAwake/releases/download/v0.6.0/KeepMyMacAwake-0.6.0-macOS-universal.dmg"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>下载 DMG</a>
+      <p class="dl__file" data-dl-name>KeepMyMacAwake-0.6.0-macOS-universal.dmg</p>
+      <div class="mobile-hint mobile-hint--card" data-mobile-hint hidden>
+        <p>请在 Mac 上打开本页下载。</p>
+        <button type="button" class="btn btn--second btn--sm" data-copy-link><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span data-copy-label>复制链接</span></button>
+      </div>
+      <p class="dl__links">
+        <a data-dl="zip" href="https://github.com/diguike/KeepMyMacAwake/releases/download/v0.6.0/KeepMyMacAwake-0.6.0-macOS-universal.zip">ZIP</a>
+        <a data-dl="sums" href="https://github.com/diguike/KeepMyMacAwake/releases/download/v0.6.0/SHA256SUMS.txt">SHA-256 校验</a>
+        <a href="https://github.com/diguike/KeepMyMacAwake/releases">全部版本</a>
+      </p>
+    </div>
+
+    <ol class="steps">
+      <li class="step">
+        <div class="illus" aria-hidden="true">
+          <div class="il-file"><span class="il-file__tile"><svg><use href="#i-disk"/></svg></span><span class="il-file__badge"><svg><use href="#i-download"/></svg></span></div>
+          <span class="il-cap il-cap--mono">macOS-universal.dmg</span>
+        </div>
+        <h3><span class="step__n" aria-hidden="true">1</span>下载 DMG</h3>
+        <p>一个安装包，Apple Silicon 和 Intel 的 Mac 都能用。</p>
+      </li>
+      <li class="step">
+        <div class="illus" aria-hidden="true">
+          <div class="il-win">
+            <div class="il-win__bar"><span class="lights lights--s"><i></i><i></i><i></i></span></div>
+            <div class="il-win__body">
+              <span class="il-app"><svg class="il-app__icon"><use href="#i-app-icon"/></svg><span>KeepMyMacAwake</span></span>
+              <svg class="il-arrow" width="36" height="46" viewBox="0 0 36 46" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 23h23" stroke-dasharray="3 4"/><path d="M24 17.5 29.5 23 24 28.5"/></svg>
+              <span class="il-app"><span class="il-app__tile"><svg><use href="#i-folder"/></svg></span><span>应用程序</span></span>
+            </div>
+          </div>
+        </div>
+        <h3><span class="step__n" aria-hidden="true">2</span>拖进“应用程序”</h3>
+        <p>打开 DMG，把 KeepMyMacAwake 拖进“应用程序”，然后打开它。</p>
+      </li>
+      <li class="step step--key">
+        <div class="illus" aria-hidden="true">
+          <span class="il-tag">示意</span>
+          <div class="il-set">
+            <div class="il-set__side"><span class="lights lights--s"><i></i><i></i><i></i></span><b></b><b class="w2"></b><em>隐私与安全性</em><b class="w3"></b><b class="w4"></b></div>
+            <div class="il-set__main"><strong>安全性</strong><span>已阻止“KeepMyMacAwake”以保护 Mac。</span><span class="il-set__btn">仍要打开</span></div>
+          </div>
+        </div>
+        <h3><span class="step__n" aria-hidden="true">3</span>第一次打开要放行</h3>
+        <p>被拦住的话，打开“系统设置 → 隐私与安全性”，往下找到 KeepMyMacAwake，点“仍要打开”。</p>
+      </li>
+    </ol>
+  </div>
+  <p class="fine"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><span>放行只针对这一个 App，不用关任何全局安全设置。Apple 对这一步的说明在<a href="https://support.apple.com/zh-cn/102445">这里</a>。</span></p>
+</section>
+
+<section class="sec wrap faq" id="faq" aria-labelledby="h-faq">
+  <div class="sec__head">
+    <h2 id="h-faq">常见问题</h2>
+    <p>没写到的，看 <a href="https://github.com/diguike/KeepMyMacAwake#readme">README</a>，或者在 GitHub 提 issue。</p>
+  </div>
+  <div class="faq__list" data-accordion>
+    <div class="faq__item is-open">
+      <h3><button type="button" class="faq__q" aria-expanded="true" aria-controls="faq-1" id="faq-q1"><span>我的 Mac 能合盖跑吗？</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+      <div class="faq__panel" id="faq-1" role="region" aria-labelledby="faq-q1"><div class="faq__a"><p>不一定。合盖目前只在作者自己的 MacBook 上日常用过，还没有在多种机型上系统测试，所以不敢说每台都行。第一次用，先开着盖子设 1 分钟试一次，到点能正常结束，再合盖试。合盖以后想确认没断，可以让任务每隔一会儿写一行带时间的日志，回来对一下。</p></div></div>
+    </div>
+    <div class="faq__item">
+      <h3><button type="button" class="faq__q" aria-expanded="false" aria-controls="faq-2" id="faq-q2"><span>合盖为什么要装后台组件？</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+      <div class="faq__panel" id="faq-2" role="region" aria-labelledby="faq-q2"><div class="faq__a"><p>合盖不睡眠要改一项系统级的睡眠设置，普通 App 没有这个权限，所以交给一个单独的后台组件去改。装一次，在“系统设置 → 通用 → 登录项与扩展”里允许，本人用触控 ID 或密码确认。会话结束，或者 App 退出、崩溃、20 秒没有响应，组件会把设置改回去。</p></div></div>
+    </div>
+    <div class="faq__item">
+      <h3><button type="button" class="faq__q" aria-expanded="false" aria-controls="faq-3" id="faq-q3"><span>会影响锁屏吗？公司电脑能用吗？</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+      <div class="faq__panel" id="faq-3" role="region" aria-labelledby="faq-q3"><div class="faq__a"><p>锁屏照常。App 只阻止睡眠，不改锁屏和密码设置，也不会绕过公司的管理限制。公司电脑如果禁止安装后台组件，合盖就用不了，开盖的两个场景还能用。</p></div></div>
+    </div>
+    <div class="faq__item">
+      <h3><button type="button" class="faq__q" aria-expanded="false" aria-controls="faq-4" id="faq-q4"><span>能知道 AI 任务跑完了吗？</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+      <div class="faq__panel" id="faq-4" role="region" aria-labelledby="faq-q4"><div class="faq__a"><p>不能。App 只按时间和停止条件结束，跟任务有没有跑完无关。时间设得宽裕一点，任务的结果回来自己看。</p></div></div>
+    </div>
+    <div class="faq__item">
+      <h3><button type="button" class="faq__q" aria-expanded="false" aria-controls="faq-5" id="faq-q5"><span>合着盖放包里行吗？</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+      <div class="faq__panel" id="faq-5" role="region" aria-labelledby="faq-q5"><div class="faq__a"><p>不建议。合盖运行时机器照样发热，闷在包里散不出去。拿在手上走一段、换个会议室这类情况比较合适。散热过高 App 会停，但它不知道电脑是不是在包里。</p></div></div>
+    </div>
+    <div class="faq__item">
+      <h3><button type="button" class="faq__q" aria-expanded="false" aria-controls="faq-6" id="faq-q6"><span>Windows 能用吗？</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+      <div class="faq__panel" id="faq-6" role="region" aria-labelledby="faq-q6"><div class="faq__a"><p>有一个开发预览，源码在同一个仓库，暂时没有安装包。只支持接电、开盖，不支持合盖和电池。<a href="https://github.com/diguike/KeepMyMacAwake/blob/main/windows/README.md">Windows 说明<svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a></p></div></div>
+    </div>
+    <div class="faq__item">
+      <h3><button type="button" class="faq__q" aria-expanded="false" aria-controls="faq-7" id="faq-q7"><span>怎么卸载？</span><svg class="ic chev" aria-hidden="true"><use href="#i-chevron"/></svg></button></h3>
+      <div class="faq__panel" id="faq-7" role="region" aria-labelledby="faq-q7"><div class="faq__a"><p>先在 App 的“设置 → 后台组件”里点“卸载后台组件…”，成功以后再把 App 拖进废纸篓。正在保持唤醒的时候不要直接删 App。</p></div></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot__in">
+    <div class="foot__brand">
+      <svg class="mark mark--s" aria-hidden="true"><use href="#i-appmark"/></svg>
+      <span class="brand__name">KeepMyMacAwake</span>
+    </div>
+    <p class="foot__note">App 在本地运行，不联网上报，不收集数据。<span class="foot__site">这个页面没有统计代码，只向 GitHub 查一次最新版本号。</span></p>
+    <p class="foot__links">
+      <a href="https://github.com/diguike/KeepMyMacAwake">GitHub<svg class="ic" aria-hidden="true"><use href="#i-external"/></svg></a>
+      <a href="https://github.com/diguike/KeepMyMacAwake/releases">全部版本</a>
+      <a href="https://github.com/diguike/KeepMyMacAwake/blob/main/LICENSE">MIT 许可</a>
+      <span>由 <a href="https://github.com/diguike">递归客</a> 开源</span>
+    </p>
+  </div>
+</footer>
+
+</body>
+</html>
