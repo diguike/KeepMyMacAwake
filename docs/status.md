@@ -398,7 +398,7 @@ main CI 产物可直接下载：[Windows x64 包](https://github.com/diguike/Kee
 
 用户随后决定：直接把 V2 界面和新图标做进 App，与内存修复一起发 0.6.0，再和官网一起上线；页面默认下载链接改为 v0.6.0，首屏说明改为“这是 App 界面的网页演示”。见下一节。
 
-## 2026-11-29：0.6.0 V2 界面、自绘图标与官网上线（进行中）
+## 2026-11-29：0.6.0 V2 界面、自绘图标与官网上线
 
 用户要求直接实现新界面和新图标，与官网一起上线。分支 `feat/v0.6-v2-ui`。设计取舍见 decisions.md 同日一节。
 
@@ -409,3 +409,13 @@ main CI 产物可直接下载：[Windows x64 包](https://github.com/diguike/Kee
 - 本机检查：`swift test` Mac 32 项执行（2 项按需截图跳过）、核心 42 项，全部通过；`AWAKE_SCREENSHOTS` 渲染 29 张（控制页待机/运行/被阻止/合盖待机/合盖运行/恢复浅深色、已调整、设置浅深色、菜单栏面板与菜单栏图标三态）逐张查看；`CONFIGURATION=release ./scripts/build-macos.sh`（ad-hoc，arm64）构建通过；图标 16–1024 查看；`git diff --check` 通过。
 - PR #13 首轮 CI：Linux 与 Windows 任务全部通过；macOS 任务因 GitHub 已不接受 `macos-14` 运行环境被取消，改为 `macos-15`。第二轮 macOS 编译通过，但 CI 屏幕较矮（窗口上限约 661pt），新版页面一打开就顶到上限，`ControlWindowTests` 中“内容变多窗口变高”与“批量测量后调整一次”两项不成立。调整测试：前者在窗口已到上限时跳过；后者改为降序灌入测量值（任何屏幕都会缩小），断言灌入期间不同步调整、之后最多两次（真实页面重新测量后可能再贴合一次）且再等一轮不再变化。本机连续两次通过。
 - 未验证：真实菜单栏项、悬停/按下态、ⓘ 弹出框、面板“⋯”菜单、读屏；签名版后台组件状态（测试宿主未签名）；新版在熄屏/合盖下的 CPU 与内存；通用双架构包待发布构建。
+
+### 合入、发布与上线
+
+- 用户确认：电脑和官网都换成 0.6.0，打不开的旧版本直接删除。
+- PR #13 第三轮 CI 10 项全部通过，合入 main `053d54a`（源码树与 `f5ebd60` 一致）；合并后的 main CI 与 Pages 部署成功。仓库 Pages 已开启为 Actions 构建，`https://diguike.github.io/KeepMyMacAwake/` 及样式、脚本、图标返回 200。
+- 从 main 执行 `scripts/release-macos.sh` 时，新版 `lipo` 的 `-verify_arch` 只接受一个架构，脚本在 DMG 挂载检查后退出、没有写 SHA256SUMS。PR #14 改为逐个架构校验，10 项 CI 通过后合入 main `5ce5d29`。
+- 从 `5ce5d29` 用当前 Apple Development 证书构建 0.6.0 / build 9 通用包：DMG 校验、只读挂载、双架构与严格签名、ZIP 解包签名检查全部通过。[v0.6.0 Pre-release](https://github.com/diguike/KeepMyMacAwake/releases/tag/v0.6.0) 已公开，tag 指向 `5ce5d29`；回下载后 SHA256SUMS 两项 OK，ZIP 内 App 严格签名通过，`spctl` 仅为“未公证”拒绝，主程序与本机构建逐字节一致。仍未公证。
+- 旧发布：逐个下载 v0.2.0、v0.2.1、v0.3.0、v0.4.0、v0.5.0 的 ZIP 检查，五个都由已吊销证书签名（`CSSMERR_TP_CERT_REVOKED`），按用户要求删除这五个 Release；git tag 保留（本文历史记录引用了它们）。GitHub 接口现在只返回 v0.6.0，官网下载按钮与默认链接一致。
+- 本机升级：0.5.0 安装版备份到 `dist/previous-0.5.0.app`（不提交），安装 0.6.0（与发布 ZIP 内主程序一致），可以正常启动。旧 helper 进程（pid 576，旧证书签名）仍在运行；App 按新 helper 文件的 designated requirement 校验 XPC 对端，旧进程的证书已吊销，校验失败，合盖页显示“后台组件连接失败（状态未知）”。`SleepDisabled` 为 0，没有会话。需用户本人用 `sudo launchctl kickstart -k system/io.github.diguike.KeepMyMacAwake.helper` 或重启 Mac 让 launchd 启动新 helper；结果待确认。从 0.5.0 升级的其他用户会遇到同样情况。
+- 官网 SEO（分支 `feat/site-seo`）：标题与描述加入“合盖不休眠”等实际搜索用词；补 canonical、Open Graph（含 1200×630 分享图 `og.jpg`）、Twitter 卡片、SoftwareApplication 结构化数据（免费、MIT、macOS 14+，没有编造评分）、apple-touch-icon 与 `sitemap.xml`。项目页无法在域名根目录放 robots.txt（根目录 404 即默认允许抓取）。是否被收录取决于搜索引擎；Google Search Console 验证与提交站点地图需要用户本人的账号。
