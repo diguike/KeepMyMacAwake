@@ -34,8 +34,10 @@ hdiutil attach -readonly -nobrowse -mountpoint "$work/mounted" "$dmg" >/dev/null
 mounted=1
 mounted_app="$work/mounted/KeepMyMacAwake.app"
 codesign --verify --deep --strict --all-architectures "$mounted_app"
-xcrun lipo "$mounted_app/Contents/MacOS/KeepMyMacAwake" -verify_arch arm64 x86_64
-xcrun lipo "$mounted_app/Contents/Library/HelperTools/KeepMyMacAwakeHelper" -verify_arch arm64 x86_64
+# Newer lipo accepts one architecture per -verify_arch and reads any further word as an input file.
+for binary in "$mounted_app/Contents/MacOS/KeepMyMacAwake" "$mounted_app/Contents/Library/HelperTools/KeepMyMacAwakeHelper"; do
+  for architecture in arm64 x86_64; do xcrun lipo "$binary" -verify_arch "$architecture"; done
+done
 hdiutil detach "$work/mounted" >/dev/null
 mounted=0
 ditto -x -k "$zip" "$work/unzipped"
