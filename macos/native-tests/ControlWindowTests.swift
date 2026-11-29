@@ -69,6 +69,9 @@ final class ControlWindowTests: XCTestCase {
     @MainActor func testContentChangeResizesOnceAndSettles() throws {
         let (control, window) = try showControlWindow()
         defer { window.orderOut(nil) }
+        let visible = try XCTUnwrap(window.screen ?? NSScreen.main).visibleFrame
+        // On a short display the window already sits at its height limit and cannot grow.
+        try XCTSkipIf(window.frame.height >= visible.height - 21, "Display too short for the window to grow")
         let before = window.frame.height
         let resizes = ResizeCounter(window)
         // Turning off "仅在接通电源时运行" adds the battery limit row.
@@ -86,10 +89,17 @@ final class ControlWindowTests: XCTestCase {
         let (control, window) = try showControlWindow()
         defer { window.orderOut(nil) }
         let resizes = ResizeCounter(window)
-        for height in stride(from: 300, through: 500, by: 2) { control.fit(content: CGFloat(height)) }
+        // End well below the page's real content so the window shrinks on any display, including one where it
+        // already sits at its height limit.
+        for height in stride(from: 300, through: 100, by: -2) { control.fit(content: CGFloat(height)) }
         XCTAssertEqual(resizes.count, 0, "Measurements must not resize the window synchronously")
         settle()
-        XCTAssertEqual(resizes.count, 1)
+        // One resize for the whole burst; the real page may then measure itself once more and fit back.
+        XCTAssertGreaterThanOrEqual(resizes.count, 1)
+        XCTAssertLessThanOrEqual(resizes.count, 2)
+        let settled = resizes.count
+        settle()
+        XCTAssertEqual(resizes.count, settled, "The window must come to rest")
     }
 
     @MainActor private func showControlWindow() throws -> (ControlWindow, NSWindow) {
