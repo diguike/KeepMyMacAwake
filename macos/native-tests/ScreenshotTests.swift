@@ -2,6 +2,7 @@ import XCTest
 import SwiftUI
 import AppKit
 import AwakeCore
+import AwakeShared
 @testable import AwakeApp
 
 /// Renders README/review screenshots offscreen with injected state.
@@ -35,16 +36,22 @@ final class ScreenshotTests: XCTestCase {
         model.acknowledge()
         model.chooseScene("夜间")
         for appearance in ["light", "dark"] {
-            try render(ControlPanel(model: model).frame(height: 760), "control-idle-\(appearance)", output, dark: appearance == "dark")
+            try render(controlPage(model, dark: appearance == "dark"), "control-idle-\(appearance)", output, dark: appearance == "dark")
             try render(popover(MenuBarPanel(model: model)), "menubar-idle-\(appearance)", output, dark: appearance == "dark")
+            try render(menuBarItem(model), "menubar-label-idle-\(appearance)", output, dark: appearance == "dark")
         }
         PanelRouter.shared.tab = .settings
-        try render(ControlPanel(model: model).frame(height: 760), "settings-light", output)
+        for appearance in ["light", "dark"] {
+            try render(controlPage(model, dark: appearance == "dark"), "settings-\(appearance)", output, dark: appearance == "dark")
+        }
         PanelRouter.shared.tab = .control
+        // Adjusted scene: custom minutes in the duration row, battery limit row, "已调整" on the tile.
+        model.durationMinutes = 0; model.requireAC = false
+        try render(controlPage(model, dark: false), "control-adjusted-light", output)
         // Lid scene without a connected helper: the warning state of the status card.
         model.chooseScene("有网时")
         for appearance in ["light", "dark"] {
-            try render(ControlPanel(model: model).frame(height: 760), "control-blocked-\(appearance)", output, dark: appearance == "dark")
+            try render(controlPage(model, dark: appearance == "dark"), "control-blocked-\(appearance)", output, dark: appearance == "dark")
         }
 
         // Start an ordinary session, then show it as the night scene without creating real dimming overlays.
@@ -54,11 +61,80 @@ final class ScreenshotTests: XCTestCase {
         model.scene = "夜间"; model.screenMode = "夜间柔光"
         time = 92 * 60; await model.refresh()
         for appearance in ["light", "dark"] {
-            try render(ControlPanel(model: model).frame(height: 760), "control-active-\(appearance)", output, dark: appearance == "dark")
+            try render(controlPage(model, dark: appearance == "dark"), "control-active-\(appearance)", output, dark: appearance == "dark")
             try render(popover(MenuBarPanel(model: model)), "menubar-active-\(appearance)", output, dark: appearance == "dark")
+            try render(menuBarItem(model), "menubar-label-active-\(appearance)", output, dark: appearance == "dark")
         }
         let stopped = await model.stop()
         XCTAssertTrue(stopped, model.message)
+    }
+
+    /// Closed-lid states need a helper: a connected one before and during an unlimited session, then one that
+    /// reports sleep settings were not restored. The network reading is unknown throughout.
+    @MainActor func testRenderLidScreenshots() async throws {
+        guard let path = ProcessInfo.processInfo.environment["AWAKE_SCREENSHOTS"] else {
+            throw XCTSkip("Set AWAKE_SCREENSHOTS to render screenshots")
+        }
+        let output = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let sample = PowerSample(onAC: true, batteryPercent: 100, thermal: .fair, networkAvailable: nil)
+        let id = UUID()
+        var time: Double = 0
+        var phase = SessionPhase.off
+        let base = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 14, hour: 22, minute: 5))!
+        let model = AppModel(defaults: nil, sample: { sample },
+                             clock: { ClockSample(wall: base.addingTimeInterval(time), continuous: time) },
+                             helperStatus: { .enabled }, helperRequest: { request in
+            if request.operation == .acquire { phase = .active }
+            let failure = phase == .recoveryRequired ? "无法确认 SleepDisabled 已还原" : nil
+            return HelperReply(status: SessionStatus(phase: phase, leaseID: phase == .active ? id : nil, error: failure), sample: sample)
+        }, startMonitoring: false)
+        await model.refresh()
+        XCTAssertTrue(model.helperConnected)
+        model.acknowledge()
+        model.chooseScene("接电合盖")
+        for appearance in ["light", "dark"] {
+            try render(controlPage(model, dark: appearance == "dark"), "control-lid-idle-\(appearance)", output, dark: appearance == "dark")
+        }
+        try render(popover(MenuBarPanel(model: model)), "menubar-lid-idle-light", output)
+        await model.start()
+        XCTAssertTrue(model.active, model.message)
+        time = 92 * 60; await model.refresh()
+        for appearance in ["light", "dark"] {
+            try render(controlPage(model, dark: appearance == "dark"), "control-lid-active-\(appearance)", output, dark: appearance == "dark")
+            try render(popover(MenuBarPanel(model: model)), "menubar-lid-active-\(appearance)", output, dark: appearance == "dark")
+        }
+        phase = .recoveryRequired
+        time += 10; await model.refresh()
+        XCTAssertTrue(model.needsRecovery)
+        for appearance in ["light", "dark"] {
+            try render(controlPage(model, dark: appearance == "dark"), "control-recovery-\(appearance)", output, dark: appearance == "dark")
+        }
+        try render(popover(MenuBarPanel(model: model)), "menubar-recovery-light", output)
+        for appearance in ["light", "dark"] {
+            try render(menuBarItem(model), "menubar-label-alert-\(appearance)", output, dark: appearance == "dark")
+        }
+    }
+
+    /// The control page at the height its window fits to, measured the same way ControlWindow measures it.
+    @MainActor private func controlPage(_ model: AppModel, dark: Bool) -> some View {
+        let sizer = ControlWindow()
+        let probe = NSHostingView(rootView: ControlPanel(model: model, sizing: sizer).frame(height: 1400)
+            .environment(\.colorScheme, dark ? .dark : .light))
+        probe.frame = NSRect(x: 0, y: 0, width: 460, height: 1400)
+        let window = NSWindow(contentRect: probe.frame, styleMask: .borderless, backing: .buffered, defer: false)
+        window.contentView = probe
+        probe.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        window.orderOut(nil)
+        let height = sizer.pageHeight - ControlWindow.topInset
+        return ControlPanel(model: model).frame(height: height > 100 ? height : 760)
+    }
+
+    /// The status item as it sits in the menu bar: template cup and optional countdown.
+    private func menuBarItem(_ model: AppModel) -> some View {
+        MenuBarLabel(model: model).font(.system(size: 13)).padding(.horizontal, 8).frame(height: 24)
+            .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private func popover<V: View>(_ view: V) -> some View {

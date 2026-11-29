@@ -2,52 +2,65 @@ import SwiftUI
 import AppKit
 import AwakeCore
 
-/// Compact status panel shown from the menu bar icon: what is running, until
-/// when, under which conditions, plus the few actions needed without the window.
+/// Compact status panel shown from the menu bar icon: what is running, until when, under which conditions,
+/// plus the few actions needed without the window. Options live in the control window.
 struct MenuBarPanel: View {
     @ObservedObject var model: AppModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Text("KeepMyMacAwake").font(.system(size: 12.5, weight: .semibold))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 2) {
+                Text("KeepMyMacAwake").font(.system(size: 13, weight: .semibold)).padding(.leading, 4)
                 Spacer()
-                IconButton(symbol: "slider.horizontal.3", label: "更多选项") { open(.control) }
-                IconButton(symbol: "gearshape", label: "设置") { open(.settings) }
-                IconButton(symbol: "power", label: "退出") { Task { await model.quit() } }.disabled(model.busy)
-            }
-            .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 4)
-            content
-        }
-        .frame(width: 320)
-        .background(AwakeStyle.page)
-        .tint(AwakeStyle.orange)
-    }
-
-    private var content: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            StatusHero(model: model, compact: true).awakeHero(padding: 14, radius: 14)
-            VStack(alignment: .leading, spacing: 7) {
-                if let period = model.periodText {
-                    InfoRow(icon: "clock", title: model.unlimitedSession ? "开始于" : "时段", value: period)
-                    Divider().padding(.vertical, 2)
+                IconButton(glyph: .window, label: "打开控制窗口") { open(.control) }
+                // Settings and quit sit one step away so neither is hit by accident.
+                Menu {
+                    Button("设置…") { open(.settings) }
+                    Divider()
+                    Button("退出 KeepMyMacAwake") { Task { await model.quit() } }.disabled(model.busy)
+                } label: {
+                    Color.clear.frame(width: 28, height: 28).contentShape(Rectangle())
                 }
-                InfoRow(icon: model.sample.onAC == false ? "battery.50" : "bolt.fill", title: "电源", value: model.powerText, warning: model.powerWarning)
-                InfoRow(icon: "wifi", title: "网络", value: model.networkText, warning: model.networkWarning).help(AppModel.networkHelp)
-                InfoRow(icon: "thermometer.medium", title: "散热", value: model.thermalDescription, warning: model.thermalWarning).help(AppModel.thermalHelp)
-                if model.lidMode {
-                    InfoRow(icon: "puzzlepiece.extension", title: "后台组件", value: model.helperState, warning: !model.helperConnected)
-                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                // A menu dims its own label, so the glyph is drawn on top in the same colour as its neighbour.
+                .overlay(Icon(.more, size: 17).foregroundStyle(AwakeStyle.text2).allowsHitTesting(false))
+                .help("更多：设置、退出").accessibilityLabel("更多")
             }
-            .awakeCard(padding: 12, radius: 12)
-            if !model.hasSession, let last = model.lastSession { LastSessionView(result: last, now: model.now).padding(.horizontal, 2) }
-            if !model.hasSession {
-                PillPicker(options: AwakeStyle.scenes.map { ($0.name, ScenePreset.named($0.name)?.displayName ?? $0.name) },
-                           selection: Binding(get: { model.scene }, set: { model.chooseScene($0) }), compact: true)
-                    .frame(maxWidth: .infinity).disabled(model.busy)
+            .frame(height: 28)
+            StatusHero(model: model, compact: true).padding(.horizontal, 14).padding(.vertical, 13)
+                .awakeHero(radius: 14, danger: model.phase == .recovery)
+            if !model.hasSession && !model.needsRecovery {
+                SceneStrip(model: model, compact: true)
             }
+            FactGrid(rows: rows, cellHeight: 54, valueSize: 13, warnings: warnings)
             PrimaryActions(model: model, compact: true)
         }
-        .padding(14)
+        .padding(12)
+        .frame(width: 320)
+        .foregroundStyle(AwakeStyle.ink)
+        .background(AwakeStyle.page)
+        .tint(AwakeStyle.brandLine)
+    }
+
+    /// Session facts while running, then the readings the stop rules watch. Unknown values stay "未知".
+    private var rows: [[(String, String)]] {
+        var rows: [[(String, String)]] = []
+        if model.active {
+            var session = [("开始", model.startTimeText ?? "—")]
+            if !model.unlimitedSession, let elapsed = model.elapsedSeconds { session.append(("已运行", SessionText.duration(elapsed))) }
+            session.append(("屏幕", SessionText.screenMode(model.screenMode)))
+            rows.append(session)
+        }
+        rows.append([("电源", model.powerText), ("网络", model.networkText), ("散热", model.thermalDescription)])
+        if model.lidMode { rows.append([("后台组件", model.helperState)]) }
+        return rows
+    }
+    private var warnings: Set<String> {
+        var names: Set<String> = []
+        if model.powerWarning { names.insert("电源") }
+        if model.networkWarning { names.insert("网络") }
+        if model.thermalWarning { names.insert("散热") }
+        if model.lidMode && !model.helperConnected { names.insert("后台组件") }
+        return names
     }
 
     private func open(_ tab: PanelTab) {
@@ -57,23 +70,24 @@ struct MenuBarPanel: View {
     }
 }
 
-/// Menu bar icon and optional countdown. Shape, not just color, signals state.
+/// Menu bar icon and optional countdown. Shape, not just color, signals state: an empty cup, a full cup with
+/// steam, or a cup with an exclamation mark.
 struct MenuBarLabel: View {
     @ObservedObject var model: AppModel
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: symbol)
+            Image(nsImage: image)
             if model.active && model.showCountdown {
                 Text(model.unlimitedSession ? "∞" : SessionText.menuBar(remaining: model.remaining)).monospacedDigit()
             }
         }
         .accessibilityLabel(accessibility)
     }
-    private var symbol: String {
+    private var image: NSImage {
         switch model.phase {
-        case .on: return "cup.and.saucer.fill"
-        case .off: return "cup.and.saucer"
-        case .confirming, .recovery: return "exclamationmark.triangle"
+        case .on: return MenuBarIcon.on
+        case .off: return MenuBarIcon.off
+        case .confirming, .recovery: return MenuBarIcon.alert
         }
     }
     private var accessibility: String {

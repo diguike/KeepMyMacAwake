@@ -54,6 +54,7 @@ import AwakeCore
             next.title = "KeepMyMacAwake"
             next.titleVisibility = .hidden
             next.titlebarAppearsTransparent = true
+            next.backgroundColor = AwakeStyle.pageNS
             next.isReleasedWhenClosed = false
             window = next
             let host = NSHostingView(rootView: ControlPanel(model: model ?? .shared, sizing: self).padding(.top, Self.topInset))
