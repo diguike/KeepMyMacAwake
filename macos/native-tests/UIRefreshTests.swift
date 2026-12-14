@@ -9,6 +9,45 @@ import AwakeShared
 final class UIRefreshTests: XCTestCase {
     private let sample = PowerSample(onAC: true, batteryPercent: 80, thermal: .nominal, networkAvailable: true)
 
+    @MainActor func testFailedHelperAfterUpgradeCanReconnectWithoutStartingLease() async {
+        let sample = self.sample
+        var time = 0.0
+        let model = AppModel(defaults: nil, sample: { sample },
+            clock: { ClockSample(wall: Date(timeIntervalSince1970: 1000 + time), continuous: time) },
+            helperStatus: { .enabled }, helperRequest: { _ in
+                if time == 0 { throw AwakeError.backend("XPC") }
+                return HelperReply(status: SessionStatus(), sample: sample)
+            }, startMonitoring: false)
+        XCTAssertEqual(model.helperGuidance.title, "正在连接后台组件")
+        await model.refresh()
+        XCTAssertFalse(model.helperConnected)
+        XCTAssertFalse(model.helperNeedsInstall)
+        XCTAssertEqual(model.helperGuidance.title, "后台组件连接失败")
+        XCTAssertTrue(model.helperGuidance.detail.contains("升级"))
+        time = 5
+        await model.refresh()
+        XCTAssertTrue(model.helperConnected)
+        XCTAssertFalse(model.hasSession)
+        XCTAssertEqual(model.helperState, "已连接")
+    }
+
+    @MainActor func testHelperInstallationAndApprovalAreSeparateFromConnectionFailure() async {
+        let sample = self.sample
+        var status: SMAppService.Status = .notFound
+        let model = AppModel(defaults: nil, sample: { sample }, helperStatus: { status }, startMonitoring: false)
+        for missing in [SMAppService.Status.notFound, .notRegistered] {
+            status = missing
+            await model.refresh()
+            XCTAssertTrue(model.helperNeedsInstall)
+            XCTAssertEqual(model.helperGuidance.title, "合盖需要安装后台组件")
+        }
+        status = .requiresApproval
+        await model.refresh()
+        XCTAssertTrue(model.helperNeedsApproval)
+        XCTAssertFalse(model.helperNeedsInstall)
+        XCTAssertEqual(model.helperGuidance.title, "等待在系统设置中允许")
+    }
+
     @MainActor func testFiveMinutesOfUnchangedIdleSamplesDoNotPublishUIChanges() async {
         var time: Double = 0
         let sample = self.sample

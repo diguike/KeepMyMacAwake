@@ -420,3 +420,10 @@ main CI 产物可直接下载：[Windows x64 包](https://github.com/diguike/Kee
 - 本机升级：0.5.0 安装版备份到 `dist/previous-0.5.0.app`（不提交），安装 0.6.0（与发布 ZIP 内主程序一致），可以正常启动。旧 helper 进程（pid 576，旧证书签名）仍在运行；App 按新 helper 文件的 designated requirement 校验 XPC 对端，旧进程的证书已吊销，校验失败，合盖页显示“后台组件连接失败（状态未知）”。`SleepDisabled` 为 0，没有会话。用户本人在终端执行 `sudo launchctl kickstart -k system/io.github.diguike.KeepMyMacAwake.helper` 后，launchd 以 0.6.0 自带的 helper 重启（runs 2，新进程 00:32 启动），控制窗口读回“后台组件已连接”与“可合盖”徽标（真实窗口截图），`SleepDisabled` 仍为 0，没有开启会话。v0.6.0 发布说明已补上这一步（或重启 Mac）。
 - 官网 SEO（分支 `feat/site-seo`）：标题与描述加入“合盖不休眠”等实际搜索用词；补 canonical、Open Graph（含 1200×630 分享图 `og.jpg`）、Twitter 卡片、SoftwareApplication 结构化数据（免费、MIT、macOS 14+，没有编造评分）、apple-touch-icon 与 `sitemap.xml`。项目页无法在域名根目录放 robots.txt（根目录 404 即默认允许抓取）。是否被收录取决于搜索引擎；Google Search Console 验证与提交站点地图需要用户本人的账号。
 - 链接：仓库 About 的网站字段设为官网；GitHub 个人主页 README（`diguike/diguike`）中 KeepMyMacAwake 改为链接官网。个人站 diguike.dev 是 Cloudflare Pages 直接上传的项目 `diguike`（无 Git 关联），源码不在本机 `~/study`、`~/work` 等目录，也不在可访问的 GitHub 仓库中；其首页、项目页、关于页与 llms 文本仍链接 GitHub Releases/仓库，并保留旧版界面演示与“0.2.1”字样，待用户决定处理方式。
+
+## 2026-12-14 · macOS 0.6.1 升级修复
+
+- 旧版 v0.6.0 的安装版和公开通用包在本机严格验签报 `CSSMERR_TP_CERT_REVOKED`。此前通过校验的记录只代表当时。系统仍可见历史后台进程，进程存在不能证明当前安装版已获授权或连接正常。
+- 新版 build 10 用同一团队当前可用的 Apple Development 身份重新签名。打包时对 DMG 和 ZIP 中的主应用、后台组件分别严格验签，检查两者签名证书一致，并通过系统信任策略检查证书链（请求 OCSP，使用系统可用的响应）。开发证书构建仅作体验版，未公证。
+- 处理组件已启用但连接失败时的误导性安装提示。区分安装、待授权、连接中与连接失败，升级后重新连接仍失败时提示保存工作并重启。保持原有签名要求、租约和独立恢复机制。
+- 本机 Swift 测试 76 项，74 通过、2 项按需截图跳过。新增测试覆盖注册状态、连接失败与随后恢复，验证重连不会自动开启会话。未做物理合盖测试。

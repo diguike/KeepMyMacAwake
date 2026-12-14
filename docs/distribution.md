@@ -34,3 +34,9 @@ SIGN_IDENTITY='Apple Development: Your Name (TEAMID)' ./scripts/release-macos.sh
 跨机器首次下载可能触发 Gatekeeper，使用 Apple 的单 App “仍要打开”流程；不提供关闭全局保护或删除隔离属性的命令。公司管理策略可能禁止该例外。helper 仍要求在目标机单独批准后台活动。
 
 依据：[Apple 通用二进制说明](https://developer.apple.com/documentation/apple-silicon/building-a-universal-macos-binary)、[公证证书要求](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)、[首次安全打开 App](https://support.apple.com/zh-cn/102445)。
+
+## 0.6.1 起的体验版签名核对
+
+同名证书可能有多张，请使用选定有效身份的完整指纹作为环境变量 `SIGN_IDENTITY`，不在仓库记录指纹。发布脚本对两个包内的 App 和 helper 分别验签并比对叶证书。验签只说明检查当时的结果，开发证书之后仍可能过期或被撤销。发布后应从 GitHub 回下载，校验清单，再检查签名和 Gatekeeper 结论。证书被撤销时需要换用有效签名重发包。
+
+升级时先确认没有运行中的唤醒任务。旧版无法启动且未开启保持唤醒时，备份旧版并原路径替换。重新打开后检查后台连接，必要时使用系统提供的注册和授权流程。升级后旧后台进程若仍无法连接，保存工作后重启 Mac。不得跳过签名校验或仅凭进程存在认定已连接。

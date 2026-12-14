@@ -33,7 +33,19 @@ hdiutil verify "$dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$work/mounted" "$dmg" >/dev/null
 mounted=1
 mounted_app="$work/mounted/KeepMyMacAwake.app"
-codesign --verify --deep --strict --all-architectures "$mounted_app"
+# Check the two signed components independently, including the certificate chain.
+# A local identity may still appear in find-identity after its certificate is revoked.
+verify_app() {
+  local bundle="$1" helper="$1/Contents/Library/HelperTools/KeepMyMacAwakeHelper"
+  codesign --verify --deep --strict --all-architectures "$bundle"
+  codesign --verify --strict --all-architectures "$helper"
+  codesign -d --extract-certificates="$work/app-cert" "$bundle"
+  codesign -d --extract-certificates="$work/helper-cert" "$helper"
+  cmp "$work/app-cert0" "$work/helper-cert0"
+  security verify-cert -p codeSign -R ocsp -c "$work/app-cert0" -c "$work/app-cert1"
+  rm "$work"/{app,helper}-cert[0-9]*
+}
+verify_app "$mounted_app"
 # Newer lipo accepts one architecture per -verify_arch and reads any further word as an input file.
 for binary in "$mounted_app/Contents/MacOS/KeepMyMacAwake" "$mounted_app/Contents/Library/HelperTools/KeepMyMacAwakeHelper"; do
   for architecture in arm64 x86_64; do xcrun lipo "$binary" -verify_arch "$architecture"; done
@@ -41,7 +53,7 @@ done
 hdiutil detach "$work/mounted" >/dev/null
 mounted=0
 ditto -x -k "$zip" "$work/unzipped"
-codesign --verify --deep --strict --all-architectures "$work/unzipped/KeepMyMacAwake-$version/KeepMyMacAwake.app"
+verify_app "$work/unzipped/KeepMyMacAwake-$version/KeepMyMacAwake.app"
 (
   cd "$output"
   shasum -a 256 "$(basename "$dmg")" "$(basename "$zip")" > SHA256SUMS.txt

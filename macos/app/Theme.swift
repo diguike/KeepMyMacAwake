@@ -387,7 +387,7 @@ struct ModeBadge: View {
         switch kind {
         case .keepOpen: return "可以锁屏，请勿合盖。合盖后会正常睡眠"
         case .mayClose: return "可以合盖。请放在通风处，不要放进包里"
-        case .notReady: return "合盖需要后台组件，安装并授权后才能合盖运行"
+        case .notReady: return "请确认后台组件已连接，并开始保持唤醒后再合盖"
         }
     }
     private var foreground: Color {

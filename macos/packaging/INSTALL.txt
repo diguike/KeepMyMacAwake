@@ -1,4 +1,4 @@
-KeepMyMacAwake 0.6.0 体验版
+KeepMyMacAwake 0.6.1 体验版
 macOS 14 或更新版本 · Apple Silicon / Intel 通用包
 
 安装
@@ -33,6 +33,9 @@ Apple 说明：https://support.apple.com/zh-cn/102445
 保持唤醒期间不要移动、覆盖或删除 App。
 升级或卸载前，在“设置 > 后台组件”点击“卸载后台组件…”并确认，成功后再替换或删除。
 恢复失败时保留 App 和组件，不要删除恢复记录。
+如果旧版已因签名失效而无法打开，请先确认没有唤醒任务，再将新版放到原来的位置。
+升级后如显示后台组件连接失败，先点“重新连接”。仍失败时，保存工作并重启 Mac，
+再打开“应用程序”中的新版。系统如要求重新授权，请本人确认。
 
 源码与版本：https://github.com/diguike/KeepMyMacAwake
 验收步骤：https://github.com/diguike/KeepMyMacAwake/blob/main/docs/mac-handoff.md

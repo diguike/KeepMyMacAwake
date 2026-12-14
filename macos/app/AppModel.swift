@@ -70,6 +70,24 @@ import AwakeShared
         if let readHelperStatus { return readHelperStatus() }
         return helperBuildEnabled ? daemon.status : .notRegistered
     }
+    // Registration may survive an upgrade even when the old process cannot answer XPC.
+    // Don't tell users to install an already enabled daemon.
+    static let helperUnavailable = "连接失败（状态未知）"
+    var helperGuidance: (title: String, detail: String) {
+        switch serviceStatus {
+        case .requiresApproval:
+            return ("等待在系统设置中允许", "在“系统设置 > 通用 > 登录项与扩展”中打开 KeepMyMacAwake，由你本人用触控 ID 或密码确认")
+        case .notRegistered, .notFound:
+            return ("合盖需要安装后台组件", "合盖期间由它保持唤醒，结束后自动恢复睡眠设置")
+        case .enabled:
+            if helperState == Self.helperUnavailable {
+                return ("后台组件连接失败", "请先重新连接。若刚升级且仍连接不上，请保存工作并重启 Mac，再打开新版。")
+            }
+            return ("正在连接后台组件", "请等连接成功并开始保持唤醒后再合盖")
+        @unknown default:
+            return ("后台组件状态未知", "请重新连接，确认状态前请勿合盖")
+        }
+    }
     var helperNeedsApproval: Bool { serviceStatus == .requiresApproval }
     var helperNeedsInstall: Bool { serviceStatus == .notRegistered || serviceStatus == .notFound }
     init(defaults: UserDefaults? = .standard, sample: @escaping () -> PowerSample = MacMonitor.sample,
@@ -175,6 +193,9 @@ import AwakeShared
     /// Idle title says what would block a start instead of a generic ready state.
     var readinessTitle: String {
         if lidMode && !helperBuildEnabled { return "未签名构建不支持合盖" }
+        if lidMode && !helperConnected && helperState == Self.helperUnavailable && serviceStatus == .enabled {
+            return helperGuidance.title
+        }
         if lidMode && serviceStatus != .enabled { return "合盖需要后台组件" }
         if requireAC && sample.onAC == false { return "请接通电源" }
         var evaluator = SafetyEvaluator()
@@ -463,7 +484,7 @@ import AwakeShared
         } catch {
             guard generation == actionGeneration else { return }
             publish(\.helperConnected, false)
-            publish(\.active, false); dimmer.stop(); try? assertion.stop(); publish(\.helperState, "连接失败（状态未知）")
+            publish(\.active, false); dimmer.stop(); try? assertion.stop(); publish(\.helperState, Self.helperUnavailable)
             if leaseID != nil { publish(\.message, "与后台组件失去联系，尚未确认睡眠设置已恢复") }
             client.disconnect()
         }

@@ -411,9 +411,9 @@ struct AuthorizationCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if model.helperBuildEnabled {
-                Text(model.helperNeedsApproval ? "等待在系统设置中允许" : "合盖需要安装后台组件").font(.system(size: 12.5, weight: .semibold))
-                Text(model.helperNeedsApproval ? "在“系统设置 > 通用 > 登录项与扩展”中打开 KeepMyMacAwake，由你本人用触控 ID 或密码确认"
-                                               : "合盖期间由它保持唤醒，结束后自动恢复睡眠设置")
+                let guidance = model.helperGuidance
+                Text(guidance.title).font(.system(size: 12.5, weight: .semibold))
+                Text(guidance.detail)
                     .font(.system(size: 11.5)).foregroundStyle(AwakeStyle.text2).fixedSize(horizontal: false, vertical: true)
                 HelperButton(model: model).buttonStyle(AwakeButtonStyle(kind: .primary, size: .small)).fixedSize()
             } else {
