@@ -1,5 +1,5 @@
 /* KeepMyMacAwake 官网脚本。无依赖。
-   唯一的网络请求：向 GitHub API 查询最新版本，失败时保留页面里写好的 v0.6.0 链接。
+   唯一的网络请求：向 GitHub API 查询最新版本，失败时保留页面里写好的 v0.6.1 链接。
    App 演示只在页面里模拟计时，不读取也不修改访客电脑的任何设置。 */
 (function () {
   'use strict';
@@ -358,6 +358,9 @@
     return null;
   }
   function applyRelease(release) {
+    // A cached API response must not downgrade the page to a revoked preview.
+    var parts = String(release.tag_name || '').replace(/^v/i, '').split('.').map(Number);
+    if (parts[0] === 0 && (parts[1] < 6 || (parts[1] === 6 && parts[2] < 1))) return false;
     var dmg = assetBy(release, function (n) { return /\.dmg$/i.test(n); });
     if (!dmg) return false;
     var zip = assetBy(release, function (n) { return /\.zip$/i.test(n); });
@@ -384,7 +387,7 @@
           if (list[i] && !list[i].draft && applyRelease(list[i])) break;
         }
       })
-      .catch(function () { /* 保持默认的 v0.6.0 链接 */ })
+      .catch(function () { /* 保持默认的 v0.6.1 链接 */ })
       .then(function () { clearTimeout(timeout); });
   }
 })();

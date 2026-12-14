@@ -427,3 +427,5 @@ main CI 产物可直接下载：[Windows x64 包](https://github.com/diguike/Kee
 - 新版 build 10 用同一团队当前可用的 Apple Development 身份重新签名。打包时对 DMG 和 ZIP 中的主应用、后台组件分别严格验签，检查两者签名证书一致，并通过系统信任策略检查证书链（请求 OCSP，使用系统可用的响应）。开发证书构建仅作体验版，未公证。
 - 处理组件已启用但连接失败时的误导性安装提示。区分安装、待授权、连接中与连接失败，升级后重新连接仍失败时提示保存工作并重启。保持原有签名要求、租约和独立恢复机制。
 - 本机 Swift 测试 76 项，74 通过、2 项按需截图跳过。新增测试覆盖注册状态、连接失败与随后恢复，验证重连不会自动开启会话。未做物理合盖测试。
+- [代码版本](https://github.com/diguike/KeepMyMacAwake/commit/b7d97a6)的 [CI](https://github.com/diguike/KeepMyMacAwake/actions/runs/49312320818) 五项通过。[v0.6.1 体验版](https://github.com/diguike/KeepMyMacAwake/releases/tag/v0.6.1) 已公开。公开链接回下载 DMG、ZIP、校验清单，与构建输出逐字节一致。两份包的 App 均与本机安装版一致，含双架构，通过严格验签。Gatekeeper 仍拒绝未公证的开发构建，未出现旧证书的撤销错误。
+- 已备份 0.6.0，原位置替换并从“应用程序”启动 0.6.1。开盖普通模式定时一分钟，实际观测到本进程取得 PreventUserIdleSystemSleep，界面到点停止，系统确认该断言消失，SleepDisabled 保持 0。测试前后偏好相同。原后台进程仍在运行，已验证连接失败时不再误报需要安装。重启旧进程需要本人认证，合盖路径待单独核实。

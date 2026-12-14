@@ -70,7 +70,9 @@ KeepMyMacAwake turns "don't let the Mac sleep" into one button. When the time is
 3. Preview builds are signed with a development certificate and not notarized yet. If macOS blocks the first launch, choose **Open Anyway** in System Settings → Privacy & Security ([Apple guide](https://support.apple.com/en-us/102445)).
 4. For closed-lid use, pick a lid scene, install the background component, allow KeepMyMacAwake in System Settings → General → Login Items & Extensions, and confirm with Touch ID or your password. Start once the component shows as connected.
 
-**Upgrading**: in the old version, uninstall the background component under Settings (卸载后台组件…), replace the app, then install the component again from a lid scene. In the author's tests the existing system approval was kept.
+**Upgrading**: If a revoked signature prevents the old app from launching, make sure there is no active session before replacing it in place. If the helper still fails to connect, retry the connection, then save your work and restart your Mac if needed.
+
+If the old app opens, uninstall the background component under Settings (卸载后台组件…), replace the app, then install the component again from a lid scene. In the author's tests the existing system approval was kept.
 
 Use it on a ventilated desk, never inside a bag. The thermal state comes from macOS and is not a temperature reading. KeepMyMacAwake keeps your Mac awake; it does not decide whether your AI task finished.
 
@@ -84,7 +86,7 @@ Use it on a ventilated desk, never inside a bag. The thermal state comes from ma
 
 ## Status
 
-The latest preview is [v0.6.0](https://github.com/diguike/KeepMyMacAwake/releases/tag/v0.6.0), with a redesigned interface and icons, and a fix for the control window filling memory after the display sleeps; it is signed with a development certificate and not notarized yet. Ordinary keep-awake, expiry and night dimming are tested on a real Mac; closed-lid mode has worked in the author's own use, while a full multi-model validation matrix is still in progress ([status](docs/status.md), in Chinese). A Windows developer preview (WPF + system tray, plugged in with the lid open only) lives in the same repository without a public release.
+The latest preview is [v0.6.1](https://github.com/diguike/KeepMyMacAwake/releases/tag/v0.6.1), with a new signature and clearer guidance if the helper fails to connect after an upgrade. This preview uses a development certificate and has not been notarized. Ordinary keep-awake, expiry and night dimming are tested on a real Mac; closed-lid mode has worked in the author's own use, while a full multi-model validation matrix is still in progress ([status](docs/status.md), in Chinese). A Windows developer preview (WPF + system tray, plugged in with the lid open only) lives in the same repository without a public release.
 
 ## How it works
 
